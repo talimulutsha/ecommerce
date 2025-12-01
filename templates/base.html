@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="GroceryHub - Your online grocery shopping destination for fresh, quality products delivered to your doorstep.">
+    <meta name="keywords" content="grocery, online shopping, fresh products, vegetables, dairy, snacks, drinks">
+    <title>{% block title %}GroceryHub - Fresh Groceries Online{% endblock %}</title>
+    
+    <!-- TailwindCSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- CSRF token meta for AJAX fallback -->
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    
+    <style>
+        /* Smooth transitions */
+        * {
+            transition: all 0.3s ease;
+        }
+        
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #10b981;
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #059669;
+        }
+
+        /* Custom button hover effects */
+        .btn-primary {
+            @apply bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded transition;
+        }
+
+        .btn-secondary {
+            @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded transition;
+        }
+
+        /* Product card shadow effect */
+        .product-card {
+            @apply transform hover:scale-105 transition duration-300;
+        }
+
+        /* Fade in animation */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        /* Loading spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #10b981;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-gray-50">
+    <!-- Hidden CSRF form to ensure token cookie is set for AJAX requests -->
+    <form style="display:none">{% csrf_token %}</form>
+    <!-- Navigation Bar -->
+    <nav class="bg-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <!-- Logo -->
+                <a href="{% url 'home' %}" class="flex items-center gap-2">
+                    <i class="fas fa-leaf text-emerald-500 text-3xl"></i>
+                    <span class="text-2xl font-bold text-emerald-600">GroceryHub</span>
+                </a>
+
+                <!-- Search Bar (Hidden on mobile) -->
+                <form method="get" action="{% url 'products_list' %}" class="hidden md:flex flex-1 mx-8">
+                    <div class="w-full relative">
+                        <input type="text" name="q" placeholder="Search products..." 
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                               value="{{ search_query }}">
+                        <button type="submit" class="absolute right-3 top-2 text-gray-500">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Right Menu -->
+                <div class="flex items-center gap-4">
+                    {% if user.is_authenticated %}
+                        <!-- Cart Icon -->
+                        <a href="{% url 'view_cart' %}" class="relative text-2xl text-gray-700 hover:text-emerald-500">
+                            <i class="fas fa-shopping-cart"></i>
+                            {% if user.cart.total_items %}
+                                    <span data-cart-count class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                                        {{ user.cart.total_items }}
+                                    </span>
+                                {% endif %}
+                        </a>
+
+                        <!-- User Dropdown -->
+                        <div class="relative group">
+                            <button class="flex items-center gap-2 text-gray-700 hover:text-emerald-500">
+                                <i class="fas fa-user-circle text-2xl"></i>
+                                <span class="hidden sm:inline">{{ user.first_name|default:user.username }}</span>
+                                <i class="fas fa-chevron-down text-xs"></i>
+                            </button>
+                            <div class="absolute right-0 mt-0 w-48 bg-white rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition z-50">
+                                <a href="{% url 'user_profile' %}" class="block px-4 py-2 text-gray-700 hover:bg-emerald-50">
+                                    <i class="fas fa-user mr-2"></i>My Profile
+                                </a>
+                                <a href="{% url 'my_orders' %}" class="block px-4 py-2 text-gray-700 hover:bg-emerald-50">
+                                    <i class="fas fa-box mr-2"></i>My Orders
+                                </a>
+                                <a href="{% url 'logout' %}" class="block px-4 py-2 text-gray-700 hover:bg-emerald-50 border-t">
+                                    <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                                </a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="{% url 'login' %}" class="px-4 py-2 text-emerald-600 hover:bg-emerald-50 rounded">Login</a>
+                        <a href="{% url 'register' %}" class="btn-primary">Sign Up</a>
+                    {% endif %}
+
+                    <!-- Admin Link (only for staff) -->
+                    {% if user.is_staff %}
+                        <a href="/admin/" class="text-gray-700 hover:text-emerald-500" title="Admin Panel">
+                            <i class="fas fa-cog text-xl"></i>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Mobile Search Bar -->
+            <div class="md:hidden mb-4">
+                <form method="get" action="{% url 'products_list' %}" class="relative">
+                    <input type="text" name="q" placeholder="Search..." 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                           value="{{ search_query }}">
+                    <button type="submit" class="absolute right-3 top-2 text-gray-500">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    {% if messages %}
+        <div class="container mx-auto px-4 mt-4">
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} fade-in bg-{% if message.tags == 'success' %}green{% elif message.tags == 'error' %}red{% else %}blue{% endif %}-100 border border-{% if message.tags == 'success' %}green{% elif message.tags == 'error' %}red{% else %}blue{% endif %}-400 text-{% if message.tags == 'success' %}green{% elif message.tags == 'error' %}red{% else %}blue{% endif %}-700 px-4 py-3 rounded relative mb-4"
+                     role="alert">
+                    <span class="block sm:inline">{{ message }}</span>
+                    <button onclick="this.parentElement.remove();" class="absolute top-0 bottom-0 right-0 px-4 py-3">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- Main Content -->
+    <main class="min-h-screen">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-gray-300 mt-16">
+        <div class="container mx-auto px-4 py-12">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+                <!-- About -->
+                <div>
+                    <h3 class="text-white font-bold mb-4 flex items-center gap-2">
+                        <i class="fas fa-leaf text-emerald-500"></i>GroceryHub
+                    </h3>
+                    <p class="text-sm">Your trusted online grocery store for fresh, quality products delivered straight to your door.</p>
+                </div>
+
+                <!-- Quick Links -->
+                <div>
+                    <h4 class="text-white font-bold mb-4">Quick Links</h4>
+                    <ul class="text-sm space-y-2">
+                        <li><a href="{% url 'home' %}" class="hover:text-emerald-400">Home</a></li>
+                        <li><a href="{% url 'products_list' %}" class="hover:text-emerald-400">Products</a></li>
+                        {% if user.is_authenticated %}
+                            <li><a href="{% url 'my_orders' %}" class="hover:text-emerald-400">My Orders</a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+
+                <!-- Support -->
+                <div>
+                    <h4 class="text-white font-bold mb-4">Support</h4>
+                    <ul class="text-sm space-y-2">
+                        <li><a href="#" class="hover:text-emerald-400">Contact Us</a></li>
+                        <li><a href="#" class="hover:text-emerald-400">FAQ</a></li>
+                        <li><a href="#" class="hover:text-emerald-400">Shipping Info</a></li>
+                    </ul>
+                </div>
+
+                <!-- Contact -->
+                <div>
+                    <h4 class="text-white font-bold mb-4">Contact</h4>
+                    <p class="text-sm mb-2">
+                        <i class="fas fa-phone text-emerald-400 mr-2"></i>+1-800-GROCERY
+                    </p>
+                    <p class="text-sm mb-2">
+                        <i class="fas fa-envelope text-emerald-400 mr-2"></i>info@groceryhub.com
+                    </p>
+                    <div class="flex gap-4 mt-4">
+                        <a href="#" class="text-emerald-400 hover:text-emerald-300"><i class="fab fa-facebook"></i></a>
+                        <a href="#" class="text-emerald-400 hover:text-emerald-300"><i class="fab fa-twitter"></i></a>
+                        <a href="#" class="text-emerald-400 hover:text-emerald-300"><i class="fab fa-instagram"></i></a>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-gray-800">
+
+            <!-- Copyright -->
+            <div class="text-center py-8 text-sm">
+                <p>&copy; 2025 GroceryHub. All rights reserved. | 
+                    <a href="#" class="hover:text-emerald-400">Privacy Policy</a> | 
+                    <a href="#" class="hover:text-emerald-400">Terms of Service</a>
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script>
+        // AJAX helper function with CSRF token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // Prefer cookie, fall back to meta tag if cookie isn't present
+        let csrftoken = getCookie('csrftoken');
+        if (!csrftoken || csrftoken === 'NOTPROVIDED') {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) {
+                const metaToken = meta.getAttribute('content');
+                if (metaToken && metaToken !== 'NOTPROVIDED') {
+                    csrftoken = metaToken;
+                }
+            }
+        }
+
+        // If still missing or obviously invalid, set to empty string to avoid sending 'undefined' or 'null'
+        if (!csrftoken || typeof csrftoken !== 'string' || csrftoken.length < 8) {
+            csrftoken = '';
+        }
+
+        // Show notification
+        function showNotification(message, type = 'success') {
+            const alertClass = type === 'success' ? 'bg-green-100 border-green-400 text-green-700' : 'bg-red-100 border-red-400 text-red-700';
+            const html = `
+                <div class="alert fade-in ${alertClass} border px-4 py-3 rounded relative mb-4" role="alert">
+                    <span class="block sm:inline">${message}</span>
+                    <button onclick="this.parentElement.remove();" class="absolute top-0 bottom-0 right-0 px-4 py-3">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+            
+            const container = document.querySelector('main') || document.body;
+            const tempDiv = document.createElement('div');
+            tempDiv.className = 'container mx-auto px-4 mt-4';
+            tempDiv.innerHTML = html;
+            container.insertBefore(tempDiv, container.firstChild);
+        }
+
+        // Update cart count in navbar
+        function updateCartCount(count) {
+            const cartBadge = document.querySelector('[data-cart-count]');
+            if (cartBadge) {
+                if (count > 0) {
+                    cartBadge.innerHTML = count;
+                    cartBadge.parentElement.classList.remove('hidden');
+                } else {
+                    cartBadge.parentElement.classList.add('hidden');
+                }
+            }
+        }
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
